@@ -211,7 +211,7 @@ class FloodRaftPhysics {
             this.position.z = this.raftBody.position.z;
             
             const euler = new CANNON.Vec3();
-            this.raftBody.quaternion.toEuler(euler, 'XYZ');
+            this.raftBody.quaternion.toEuler(euler); // Use default 'YXZ' order which is supported
             this.rotation.x = euler.x;
             this.rotation.y = euler.y;
             this.rotation.z = euler.z;
