@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emergency Flood-Resistant Bunk Bed Raft Simulation</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header class="header">
+            <h1>Emergency Flood-Resistant Bunk Bed Raft System</h1>
+            <p class="subtitle">Real-time physics simulation based on flood survival criteria</p>
+        </header>
+
+        <div class="main-content">
+            <div class="simulation-container">
+                <canvas id="simulationCanvas"></canvas>
+                
+                <div class="overlay-controls">
+                    <div class="status-panel">
+                        <h3>System Status</h3>
+                        <div class="status-item">
+                            <span class="label">Water Level:</span>
+                            <span id="waterLevel">0.0m</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">Buoyancy Force:</span>
+                            <span id="buoyancyForce">0 N</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">Stability:</span>
+                            <span id="stability" class="status-safe">STABLE</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">GPS Beacon:</span>
+                            <span id="gpsStatus" class="status-inactive">INACTIVE</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="label">Load Capacity:</span>
+                            <span id="loadCapacity">200 kg</span>
+                        </div>
+                    </div>
+
+                    <div class="beacon-panel">
+                        <h3>Emergency Beacon</h3>
+                        <div class="beacon-display">
+                            <div id="beaconLight" class="beacon-light"></div>
+                            <div class="beacon-info">
+                                <div>Freq: 406 MHz</div>
+                                <div>Battery: <span id="batteryLevel">100%</span></div>
+                                <div>Signal: <span id="signalStrength">Strong</span></div>
+                            </div>
+                        </div>
+                        <button id="activateBeacon" class="beacon-btn">ACTIVATE SOS</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls-panel">
+                <div class="control-section">
+                    <h3>Environmental Controls</h3>
+                    
+                    <div class="control-group">
+                        <label for="waterDepth">Water Depth (m)</label>
+                        <input type="range" id="waterDepth" min="0" max="50" value="0" step="0.1">
+                        <span id="waterDepthValue">0.0m</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="windSpeed">Wind Speed (mph)</label>
+                        <input type="range" id="windSpeed" min="0" max="80" value="0" step="1">
+                        <span id="windSpeedValue">0 mph</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="currentFlow">Water Current (m/s)</label>
+                        <input type="range" id="currentFlow" min="0" max="10" value="0" step="0.1">
+                        <span id="currentFlowValue">0.0 m/s</span>
+                    </div>
+
+                    <div class="control-group">
+                        <label for="occupantWeight">Occupant Weight (kg)</label>
+                        <input type="range" id="occupantWeight" min="0" max="200" value="100" step="5">
+                        <span id="occupantWeightValue">100 kg</span>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Test Scenarios</h3>
+                    
+                    <button id="floodTest" class="scenario-btn">Rapid Flood Rise</button>
+                    <button id="debrisTest" class="scenario-btn">Debris Impact</button>
+                    <button id="stormTest" class="scenario-btn">Storm Conditions</button>
+                    <button id="capsizeTest" class="scenario-btn">Capsize Recovery</button>
+                    <button id="rescueTest" class="scenario-btn">Rescue Simulation</button>
+                    <button id="resetTest" class="scenario-btn reset">Reset Simulation</button>
+                </div>
+
+                <div class="control-section">
+                    <h3>System Configuration</h3>
+                    
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="canopyDeployed" checked>
+                        <label for="canopyDeployed">Protective Canopy Deployed</label>
+                    </div>
+                    
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="beaconActive">
+                        <label for="beaconActive">GPS Beacon Active</label>
+                    </div>
+                    
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="solarPanel">
+                        <label for="solarPanel">Solar Panel Charging</label>
+                    </div>
+                    
+                    <div class="checkbox-group">
+                        <input type="checkbox" id="nightMode">
+                        <label for="nightMode">Night Mode Visibility</label>
+                    </div>
+                </div>
+
+                <div class="control-section">
+                    <h3>Physics Data</h3>
+                    <div class="physics-readout">
+                        <div class="physics-item">
+                            <span class="label">Displacement Volume:</span>
+                            <span id="displacementVolume">1.8 m³</span>
+                        </div>
+                        <div class="physics-item">
+                            <span class="label">Center of Mass:</span>
+                            <span id="centerOfMass">0.0, 0.3, 0.0</span>
+                        </div>
+                        <div class="physics-item">
+                            <span class="label">Drag Coefficient:</span>
+                            <span id="dragCoeff">1.1</span>
+                        </div>
+                        <div class="physics-item">
+                            <span class="label">Roll Angle:</span>
+                            <span id="rollAngle">0.0°</span>
+                        </div>
+                        <div class="physics-item">
+                            <span class="label">Pitch Angle:</span>
+                            <span id="pitchAngle">0.0°</span>
+                        </div>
+                        <div class="physics-item">
+                            <span class="label">Impact Force:</span>
+                            <span id="impactForce">0 N</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://esm.sh/three@0.158.0",
+            "three/examples/": "https://esm.sh/three@0.158.0/examples/"
+        }
+    }
+    </script>
+
+    <script src="physics.js"></script>
+    <script src="simulation.js"></script>
+    <script src="controls.js"></script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js/v8c78df7c7c0f484497ecbca7046644da1771523124516" integrity="sha512-8DS7rgIrAmghBFwoOTujcf6D9rXvH8xm8JQ1Ja01h9QX8EzXldiszufYa4IFfKdLUKTTrnSFXLDkUEOTrZQ8Qg==" data-cf-beacon='{"version":"2024.11.0","token":"4c6229722a6346bc8eb5cb0e5eae5d41","server_timing":{"name":{"cfCacheStatus":true,"cfEdge":true,"cfExtPri":true,"cfL4":true,"cfOrigin":true,"cfSpeedBrain":true},"location_startswith":null}}' crossorigin="anonymous"></script>
+</body>
+</html>
+

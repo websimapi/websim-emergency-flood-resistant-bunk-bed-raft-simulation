@@ -1,0 +1,329 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+    color: #ffffff;
+    overflow: hidden;
+}
+
+.container {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+.header {
+    padding: 20px;
+    text-align: center;
+    background: rgba(0, 0, 0, 0.3);
+    border-bottom: 2px solid #00d4ff;
+    backdrop-filter: blur(10px);
+}
+
+.header h1 {
+    font-size: 1.8rem;
+    margin-bottom: 5px;
+    color: #00d4ff;
+    text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+}
+
+.subtitle {
+    font-size: 0.9rem;
+    opacity: 0.8;
+}
+
+.main-content {
+    flex: 1;
+    display: flex;
+    height: calc(100vh - 100px);
+}
+
+.simulation-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+}
+
+#simulationCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+.overlay-controls {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.status-panel, .beacon-panel {
+    background: rgba(0, 0, 0, 0.7);
+    border: 1px solid #00d4ff;
+    border-radius: 10px;
+    padding: 15px;
+    backdrop-filter: blur(10px);
+    min-width: 200px;
+}
+
+.status-panel h3, .beacon-panel h3 {
+    color: #00d4ff;
+    margin-bottom: 10px;
+    font-size: 1rem;
+}
+
+.status-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    font-size: 0.9rem;
+}
+
+.label {
+    opacity: 0.8;
+}
+
+.status-safe {
+    color: #00ff88;
+}
+
+.status-warning {
+    color: #ffaa00;
+}
+
+.status-danger {
+    color: #ff4444;
+}
+
+.status-inactive {
+    color: #888;
+}
+
+.beacon-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.beacon-light {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #888;
+    border: 2px solid #555;
+}
+
+.beacon-light.active {
+    background: #ff4444;
+    border-color: #ff4444;
+    animation: beacon-pulse 1s infinite;
+    box-shadow: 0 0 20px rgba(255, 68, 68, 0.8);
+}
+
+@keyframes beacon-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+}
+
+.beacon-info {
+    font-size: 0.8rem;
+    opacity: 0.9;
+}
+
+.beacon-btn {
+    width: 100%;
+    padding: 10px;
+    background: #ff4444;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.3s;
+}
+
+.beacon-btn:hover {
+    background: #ff6666;
+}
+
+.beacon-btn.active {
+    background: #ff8800;
+    animation: beacon-pulse 1s infinite;
+}
+
+.controls-panel {
+    width: 320px;
+    background: rgba(0, 0, 0, 0.8);
+    border-left: 2px solid #00d4ff;
+    padding: 20px;
+    overflow-y: auto;
+    backdrop-filter: blur(10px);
+}
+
+.control-section {
+    margin-bottom: 30px;
+}
+
+.control-section h3 {
+    color: #00d4ff;
+    margin-bottom: 15px;
+    font-size: 1.1rem;
+    border-bottom: 1px solid #333;
+    padding-bottom: 5px;
+}
+
+.control-group {
+    margin-bottom: 15px;
+}
+
+.control-group label {
+    display: block;
+    margin-bottom: 5px;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.control-group input[type="range"] {
+    width: 100%;
+    margin-bottom: 5px;
+}
+
+.control-group span {
+    font-size: 0.8rem;
+    color: #00d4ff;
+}
+
+.scenario-btn {
+    width: 100%;
+    padding: 12px;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.3s;
+    box-shadow: 0 4px 15px rgba(0, 212, 255, 0.3);
+}
+
+.scenario-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 212, 255, 0.5);
+}
+
+.scenario-btn.reset {
+    background: linear-gradient(135deg, #ff4444 0%, #cc3333 100%);
+    box-shadow: 0 4px 15px rgba(255, 68, 68, 0.3);
+}
+
+.scenario-btn.reset:hover {
+    box-shadow: 0 6px 20px rgba(255, 68, 68, 0.5);
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.checkbox-group input[type="checkbox"] {
+    margin-right: 10px;
+    transform: scale(1.2);
+}
+
+.checkbox-group label {
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.physics-readout {
+    font-size: 0.8rem;
+}
+
+.physics-item {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    padding: 5px;
+    background: rgba(0, 212, 255, 0.1);
+    border-radius: 3px;
+}
+
+.physics-item .label {
+    opacity: 0.8;
+}
+
+.physics-item span:last-child {
+    color: #00d4ff;
+    font-weight: bold;
+}
+
+/* Responsive Design */
+@media (max-width: 1024px) {
+    .controls-panel {
+        width: 280px;
+    }
+    
+    .header h1 {
+        font-size: 1.5rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .main-content {
+        flex-direction: column;
+    }
+    
+    .simulation-container {
+        height: 50vh;
+    }
+    
+    .controls-panel {
+        width: 100%;
+        height: 50vh;
+        border-left: none;
+        border-top: 2px solid #00d4ff;
+    }
+    
+    .overlay-controls {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        right: 10px;
+        flex-direction: row;
+        justify-content: space-between;
+    }
+    
+    .status-panel, .beacon-panel {
+        min-width: 150px;
+        padding: 10px;
+    }
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.3);
+}
+
+::-webkit-scrollbar-thumb {
+    background: #00d4ff;
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #0099cc;
+}
+
