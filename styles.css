@@ -156,7 +156,10 @@ body {
 
 .beacon-btn.active {
     background: #ff8800;
-    animation: beacon-pulse 1s infinite;
+}
+
+.beacon-btn.active:hover {
+    background: #ffaa00;
 }
 
 .controls-panel {
@@ -326,4 +329,3 @@ body {
 ::-webkit-scrollbar-thumb:hover {
     background: #0099cc;
 }
-

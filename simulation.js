@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { FloodRaftPhysics } from './physics.js';
+import { createNoise2D } from 'simplex-noise';
 
 class FloodRaftSimulation {
     constructor() {
+        this.ready = false;
         this.scene = null;
         this.camera = null;
         this.renderer = null;
@@ -14,8 +17,12 @@ class FloodRaftSimulation {
         this.waterMesh = null;
         this.debrisMeshes = [];
         this.beaconLight = null;
-        this.particles = null;
         
+        // Storm effects
+        this.rain = null;
+        this.clouds = [];
+        this.rainGeometry = null;
+
         // Animation
         this.animationId = null;
         this.clock = new THREE.Clock();
@@ -32,7 +39,7 @@ class FloodRaftSimulation {
         this.init();
     }
     
-    init() {
+    async init() {
         this.setupScene();
         this.setupCamera();
         this.setupRenderer();
@@ -40,15 +47,17 @@ class FloodRaftSimulation {
         this.setupLighting();
         this.createRaft();
         this.createWater();
-        this.createEnvironment();
+        await this.createTerrain();
+        this.createStormEffects();
         this.setupEventListeners();
         this.animate();
+        this.ready = true;
     }
     
     setupScene() {
         this.scene = new THREE.Scene();
         this.scene.background = new THREE.Color(0x87CEEB); // Sky blue
-        this.scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+        this.scene.fog = new THREE.Fog(0x87CEEB, 10, 150);
     }
     
     setupCamera() {
@@ -59,7 +68,7 @@ class FloodRaftSimulation {
             0.1,
             1000
         );
-        this.camera.position.set(10, 8, 10);
+        this.camera.position.set(10, 5, 15);
         this.camera.lookAt(0, 0, 0);
     }
     
@@ -83,8 +92,8 @@ class FloodRaftSimulation {
         this.controls.dampingFactor = 0.05;
         this.controls.screenSpacePanning = false;
         this.controls.minDistance = 3;
-        this.controls.maxDistance = 50;
-        this.controls.maxPolarAngle = Math.PI / 2;
+        this.controls.maxDistance = 80;
+        this.controls.maxPolarAngle = Math.PI / 1.5;
     }
     
     setupLighting() {
@@ -107,15 +116,20 @@ class FloodRaftSimulation {
         this.scene.add(directionalLight);
         
         // Hemisphere light for better ambient lighting
-        const hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0x362A1C, 0.5);
-        this.scene.add(hemisphereLight);
+        this.hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0x362A1C, 0.8);
+        this.scene.add(this.hemisphereLight);
     }
     
     createRaft() {
         this.raftGroup = new THREE.Group();
+        this.raftGroup.position.y = this.physics.position.y;
         
         // Hull (HDPE material)
-        const hullGeometry = new THREE.BoxGeometry(2.5, 0.6, 1.2);
+        const hullGeometry = new THREE.BoxGeometry(
+            this.physics.HULL_DIMENSIONS.length, 
+            this.physics.HULL_DIMENSIONS.height, 
+            this.physics.HULL_DIMENSIONS.width
+        );
         const hullMaterial = new THREE.MeshPhongMaterial({ 
             color: 0x4A90E2,
             transparent: true,
@@ -127,17 +141,17 @@ class FloodRaftSimulation {
         this.raftGroup.add(hullMesh);
         
         // Hull bumpers (EVA foam)
-        const bumperGeometry = new THREE.CylinderGeometry(0.05, 0.05, 2.5);
+        const bumperGeometry = new THREE.CylinderGeometry(0.05, 0.05, this.physics.HULL_DIMENSIONS.length);
         const bumperMaterial = new THREE.MeshPhongMaterial({ color: 0x2C3E50 });
         
         // Side bumpers
         const leftBumper = new THREE.Mesh(bumperGeometry, bumperMaterial);
-        leftBumper.position.set(0, 0, 0.65);
+        leftBumper.position.set(0, 0, this.physics.HULL_DIMENSIONS.width / 2 + 0.05);
         leftBumper.rotation.z = Math.PI / 2;
         this.raftGroup.add(leftBumper);
         
         const rightBumper = new THREE.Mesh(bumperGeometry, bumperMaterial);
-        rightBumper.position.set(0, 0, -0.65);
+        rightBumper.position.set(0, 0, -this.physics.HULL_DIMENSIONS.width / 2 - 0.05);
         rightBumper.rotation.z = Math.PI / 2;
         this.raftGroup.add(rightBumper);
         
@@ -266,49 +280,118 @@ class FloodRaftSimulation {
     }
     
     createWater() {
-        const waterGeometry = new THREE.PlaneGeometry(200, 200, 100, 100);
+        const waterGeometry = new THREE.PlaneGeometry(300, 300, 200, 200);
         this.waterGeometry = waterGeometry;
         
         const waterMaterial = new THREE.MeshPhongMaterial({
             color: 0x1E90FF,
             transparent: true,
-            opacity: 0.8,
-            shininess: 100
+            opacity: 0.75,
+            shininess: 100,
+            side: THREE.DoubleSide
         });
         this.waterMaterial = waterMaterial;
         
         this.waterMesh = new THREE.Mesh(waterGeometry, waterMaterial);
         this.waterMesh.rotation.x = -Math.PI / 2;
-        this.waterMesh.position.y = -10;
+        this.waterMesh.position.y = this.physics.waterLevel;
         this.waterMesh.receiveShadow = true;
         this.scene.add(this.waterMesh);
     }
     
-    createEnvironment() {
-        this.environmentGroup = new THREE.Group();
+    async createTerrain() {
+        const terrainSize = 200;
+        const segments = 150;
+        const terrainGeometry = new THREE.PlaneGeometry(terrainSize, terrainSize, segments, segments);
+
+        const noise = createNoise2D();
+        const vertices = terrainGeometry.attributes.position.array;
         
-        // Skybox
-        const skyGeometry = new THREE.SphereGeometry(150, 32, 32);
-        const skyMaterial = new THREE.MeshBasicMaterial({ 
-            color: 0x87CEEB,
-            side: THREE.BackSide
+        for (let i = 0, j = 0; i < vertices.length; i += 3, j++) {
+            const x = vertices[i];
+            const y = vertices[i + 2]; // Use z for plane y
+
+            // Valley shape
+            let dist = Math.sqrt(x * x + y * y);
+            let valley = dist * 0.4;
+            // Flatten the center for campground
+            valley = Math.max(0, valley - 10);
+
+            // Add noise
+            let h = valley;
+            h += noise(x / 50, y / 50) * 5;
+            h += noise(x / 15, y / 15) * 1.5;
+
+            vertices[i + 1] = h;
+        }
+
+        terrainGeometry.attributes.position.needsUpdate = true;
+        terrainGeometry.computeVertexNormals();
+
+        const loader = new THREE.TextureLoader();
+        const terrainTexture = await loader.loadAsync('/terrain.png');
+        terrainTexture.wrapS = THREE.RepeatWrapping;
+        terrainTexture.wrapT = THREE.RepeatWrapping;
+        terrainTexture.repeat.set(20, 20);
+
+        const terrainMaterial = new THREE.MeshPhongMaterial({
+            map: terrainTexture,
+            shininess: 0,
         });
-        const skyMesh = new THREE.Mesh(skyGeometry, skyMaterial);
-        this.environmentGroup.add(skyMesh);
-        
-        // Distant terrain (submerged)
-        const terrainGeometry = new THREE.PlaneGeometry(300, 300);
-        const terrainMaterial = new THREE.MeshPhongMaterial({ 
-            color: 0x8B4513,
-            transparent: true,
-            opacity: 0.3
-        });
+
         const terrainMesh = new THREE.Mesh(terrainGeometry, terrainMaterial);
         terrainMesh.rotation.x = -Math.PI / 2;
-        terrainMesh.position.y = -20;
-        this.environmentGroup.add(terrainMesh);
-        
-        this.scene.add(this.environmentGroup);
+        terrainMesh.position.y = -10; // Position terrain below water
+        terrainMesh.receiveShadow = true;
+        this.scene.add(terrainMesh);
+    }
+
+    createStormEffects() {
+        // Clouds
+        const cloudTexture = new THREE.TextureLoader().load('/cloud.png');
+        const cloudMaterial = new THREE.MeshBasicMaterial({
+            map: cloudTexture,
+            transparent: true,
+            opacity: 0.6,
+            depthWrite: false,
+        });
+
+        for (let i = 0; i < 15; i++) {
+            const cloudPlane = new THREE.PlaneGeometry(50, 25);
+            const cloud = new THREE.Mesh(cloudPlane, cloudMaterial);
+            cloud.position.set(
+                (Math.random() - 0.5) * 200,
+                50 + Math.random() * 10,
+                (Math.random() - 0.5) * 200
+            );
+            cloud.rotation.y = Math.random() * Math.PI * 2;
+            cloud.visible = false;
+            this.scene.add(cloud);
+            this.clouds.push(cloud);
+        }
+
+        // Rain
+        const rainCount = 15000;
+        const rainVertices = [];
+        for (let i = 0; i < rainCount; i++) {
+            const x = Math.random() * 200 - 100;
+            const y = Math.random() * 100;
+            const z = Math.random() * 200 - 100;
+            rainVertices.push(x, y, z);
+        }
+
+        this.rainGeometry = new THREE.BufferGeometry();
+        this.rainGeometry.setAttribute('position', new THREE.Float32BufferAttribute(rainVertices, 3));
+        const rainMaterial = new THREE.PointsMaterial({
+            color: 0xaaaaaa,
+            size: 0.2,
+            transparent: true,
+            opacity: 0.5
+        });
+
+        this.rain = new THREE.Points(this.rainGeometry, rainMaterial);
+        this.rain.visible = false;
+        this.scene.add(this.rain);
     }
     
     createDebris() {
@@ -340,34 +423,43 @@ class FloodRaftSimulation {
     }
     
     updateWater() {
-        if (!this.waterGeometry) return;
+        if (!this.waterMesh || !this.waterGeometry) return;
         
         this.waterTime += 0.01;
         
         // Animate water level
-        this.waterMesh.position.y = this.physics.waterLevel - 10;
+        this.waterMesh.position.y = this.physics.waterLevel;
         
         // Wave animation
+        const waveSpeed = 0.5 + this.physics.windSpeed / 80;
+        const waveHeight = 0.2 + this.physics.windSpeed / 40;
+
         const vertices = this.waterGeometry.attributes.position.array;
         for (let i = 0; i < vertices.length; i += 3) {
             const x = vertices[i];
             const z = vertices[i + 2];
             
-            vertices[i + 1] = Math.sin(x * 0.1 + this.waterTime) * 0.5 + 
-                             Math.cos(z * 0.1 + this.waterTime * 0.7) * 0.3;
+            vertices[i + 1] = Math.sin(x * 0.1 + this.waterTime * waveSpeed) * waveHeight + 
+                             Math.cos(z * 0.1 + this.waterTime * 0.7 * waveSpeed) * waveHeight * 0.8;
         }
         this.waterGeometry.attributes.position.needsUpdate = true;
         this.waterGeometry.computeVertexNormals();
         
         // Update water color based on depth
         const depth = Math.max(0, this.physics.waterLevel);
-        const darknessFactor = Math.min(1, depth / 30);
+        const darknessFactor = Math.min(1, depth / 50);
         const waterColor = new THREE.Color().lerpColors(
             new THREE.Color(0x1E90FF), // Light blue
             new THREE.Color(0x000080), // Dark blue
             darknessFactor
         );
+
+        const stormFactor = this.physics.isStormActive ? Math.min(1, this.physics.windSpeed / 60) : 0;
+        const stormColor = new THREE.Color(0x334455);
+        waterColor.lerp(stormColor, stormFactor);
+
         this.waterMaterial.color = waterColor;
+        this.waterMaterial.opacity = 0.75 + stormFactor * 0.15;
     }
     
     updateRaft() {
@@ -404,17 +496,21 @@ class FloodRaftSimulation {
     }
     
     updateEnvironment() {
-        // Update lighting based on night mode
-        if (this.nightMode !== this.physics.nightMode) {
-            this.nightMode = this.physics.nightMode;
+        const stormFactor = this.physics.isStormActive ? Math.min(1, this.physics.windSpeed / 60) : 0;
+
+        // Update lighting based on night mode or storm
+        if (this.nightMode !== this.physics.nightMode || stormFactor > 0) {
+            const isDark = this.nightMode || stormFactor > 0;
+            const darkBg = new THREE.Color(0x0a101a);
+            const lightBg = new THREE.Color(0x87CEEB);
+            const currentBg = isDark ? darkBg : lightBg;
             
-            if (this.nightMode) {
-                this.scene.background = new THREE.Color(0x000011);
-                this.scene.fog.color = new THREE.Color(0x000011);
-            } else {
-                this.scene.background = new THREE.Color(0x87CEEB);
-                this.scene.fog.color = new THREE.Color(0x87CEEB);
-            }
+            this.scene.background.lerp(currentBg, stormFactor > 0 ? 0.1 : 1.0);
+            this.scene.fog.color.copy(this.scene.background);
+
+            const lightHem = new THREE.Color(0x87CEEB);
+            const darkHem = new THREE.Color(0x333344);
+            this.hemisphereLight.color.lerpColors(lightHem, darkHem, stormFactor);
         }
         
         // Update debris positions
@@ -428,6 +524,33 @@ class FloodRaftSimulation {
                 mesh.rotation.y += 0.005;
             }
         });
+
+        // Update storm effects
+        if (this.physics.isStormActive) {
+            this.rain.visible = true;
+            this.clouds.forEach(c => c.visible = true);
+
+            // Animate rain
+            const positions = this.rainGeometry.attributes.position.array;
+            for (let i = 1; i < positions.length; i += 3) {
+                positions[i] -= 2;
+                if (positions[i] < -20) {
+                    positions[i] = 100;
+                }
+            }
+            this.rainGeometry.attributes.position.needsUpdate = true;
+
+            // Animate clouds
+            this.clouds.forEach(cloud => {
+                cloud.position.x += 0.1;
+                if (cloud.position.x > 100) {
+                    cloud.position.x = -100;
+                }
+            });
+        } else {
+             if (this.rain) this.rain.visible = false;
+             this.clouds.forEach(c => c.visible = false);
+        }
     }
     
     setupEventListeners() {
@@ -494,6 +617,8 @@ class FloodRaftSimulation {
     runRescueTest() {
         this.physics.beaconActive = true;
         this.physics.waterLevel = 25;
+        this.physics.windSpeed = 10;
+        this.physics.currentFlow = 1;
         
         // Simulate rescue helicopter approach
         setTimeout(() => {
@@ -515,3 +640,4 @@ document.addEventListener('DOMContentLoaded', () => {
     window.floodRaftSimulation = new FloodRaftSimulation();
 });
 
+export { FloodRaftSimulation };

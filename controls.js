@@ -1,3 +1,5 @@
+import { FloodRaftSimulation } from './simulation.js';
+
 // UI Controls and Real-time Data Updates
 class SimulationControls {
     constructor() {
@@ -11,7 +13,7 @@ class SimulationControls {
     init() {
         // Wait for simulation to be ready
         const checkSimulation = () => {
-            if (window.floodRaftSimulation) {
+            if (window.floodRaftSimulation && window.floodRaftSimulation.ready) {
                 this.simulation = window.floodRaftSimulation;
                 this.setupControls();
                 this.setupStatusUpdates();
@@ -25,18 +27,24 @@ class SimulationControls {
     setupControls() {
         // Environmental controls
         this.setupSliderControl('waterDepth', 'waterDepthValue', (value) => {
-            this.simulation.physics.waterLevel = parseFloat(value);
-            this.updateDisplay('waterDepthValue', `${value}m`);
+            if (!this.simulation.physics.isStormActive) {
+                this.simulation.physics.waterLevel = parseFloat(value);
+            }
+            this.updateDisplay('waterDepthValue', `${this.simulation.physics.waterLevel.toFixed(1)}m`);
         });
         
         this.setupSliderControl('windSpeed', 'windSpeedValue', (value) => {
-            this.simulation.physics.windSpeed = parseFloat(value);
-            this.updateDisplay('windSpeedValue', `${value} mph`);
+            if (!this.simulation.physics.isStormActive) {
+                this.simulation.physics.windSpeed = parseFloat(value);
+            }
+            this.updateDisplay('windSpeedValue', `${this.simulation.physics.windSpeed.toFixed(0)} mph`);
         });
         
         this.setupSliderControl('currentFlow', 'currentFlowValue', (value) => {
-            this.simulation.physics.currentFlow = parseFloat(value);
-            this.updateDisplay('currentFlowValue', `${value} m/s`);
+             if (!this.simulation.physics.isStormActive) {
+                this.simulation.physics.currentFlow = parseFloat(value);
+            }
+            this.updateDisplay('currentFlowValue', `${this.simulation.physics.currentFlow.toFixed(1)} m/s`);
         });
         
         this.setupSliderControl('occupantWeight', 'occupantWeightValue', (value) => {
@@ -84,6 +92,12 @@ class SimulationControls {
             slider.addEventListener('input', (e) => {
                 callback(e.target.value);
             });
+
+            // Set initial slider positions from physics, but don't call callback yet
+            if (slider.id === 'waterDepth') slider.value = this.simulation.physics.waterLevel;
+            if (slider.id === 'windSpeed') slider.value = this.simulation.physics.windSpeed;
+            if (slider.id === 'currentFlow') slider.value = this.simulation.physics.currentFlow;
+            if (slider.id === 'occupantWeight') slider.value = this.simulation.physics.occupantWeight;
             
             // Initialize display
             callback(slider.value);
@@ -128,7 +142,16 @@ class SimulationControls {
         
         // Water level
         this.updateDisplay('waterLevel', `${physics.waterLevel.toFixed(1)}m`);
+        document.getElementById('waterDepth').value = physics.waterLevel;
         
+        // Wind Speed
+        document.getElementById('windSpeed').value = physics.windSpeed;
+        this.updateDisplay('windSpeedValue', `${physics.windSpeed.toFixed(0)} mph`);
+
+        // Current Flow
+        document.getElementById('currentFlow').value = physics.currentFlow;
+        this.updateDisplay('currentFlowValue', `${physics.currentFlow.toFixed(1)} m/s`);
+
         // Buoyancy force
         this.updateDisplay('buoyancyForce', `${physics.buoyancyForce.toFixed(0)} N`);
         
@@ -263,4 +286,3 @@ window.addEventListener('beforeunload', () => {
         window.floodRaftSimulation.destroy();
     }
 });
-

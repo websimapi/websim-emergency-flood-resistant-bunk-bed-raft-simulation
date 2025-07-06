@@ -18,13 +18,13 @@ class FloodRaftPhysics {
         this.MAX_BUOYANCY_FORCE = this.DISPLACEMENT_VOLUME * this.WATER_DENSITY * this.GRAVITY;
         
         // System state
-        this.position = { x: 0, y: 0, z: 0 };
+        this.position = { x: 0, y: 0.3, z: 0 }; // Start on the ground
         this.velocity = { x: 0, y: 0, z: 0 };
         this.rotation = { x: 0, y: 0, z: 0 };
         this.angularVelocity = { x: 0, y: 0, z: 0 };
         
         // Environmental conditions
-        this.waterLevel = 0;
+        this.waterLevel = -10; // Start with water below ground
         this.windSpeed = 0;
         this.currentFlow = 0;
         this.occupantWeight = 100; // kg
@@ -33,6 +33,12 @@ class FloodRaftPhysics {
         this.canopyDeployed = true;
         this.beaconActive = false;
         this.solarPanelActive = false;
+        
+        // Storm simulation
+        this.isStormActive = false;
+        this.stormStartTime = 0;
+        this.maxWaterLevel = 40; // Target water level for storm
+        this.waterRiseRate = 0.5; // meters per second in simulation time
         
         // Stability metrics
         this.stability = 'STABLE';
@@ -73,13 +79,14 @@ class FloodRaftPhysics {
     }
     
     calculateBuoyancy() {
-        if (this.waterLevel <= 0) {
+        const raftBottomY = this.position.y - this.HULL_DIMENSIONS.height / 2;
+        if (this.waterLevel <= raftBottomY) {
             this.buoyancyForce = 0;
             return { x: 0, y: 0, z: 0 };
         }
         
-        // Calculate submerged volume based on water level and hull orientation
-        const submergedDepth = Math.min(this.waterLevel - this.position.y, this.HULL_DIMENSIONS.height);
+        // Calculate submerged depth based on water level and hull orientation
+        const submergedDepth = Math.min(this.waterLevel - raftBottomY, this.HULL_DIMENSIONS.height);
         const submergedVolume = this.HULL_DIMENSIONS.length * this.HULL_DIMENSIONS.width * Math.max(0, submergedDepth);
         
         // Apply Archimedes' principle
@@ -130,8 +137,11 @@ class FloodRaftPhysics {
     calculateCurrentForce() {
         if (this.currentFlow === 0) return { x: 0, y: 0, z: 0 };
         
+        const raftBottomY = this.position.y - this.HULL_DIMENSIONS.height / 2;
+        const submergedHeight = Math.max(0, this.waterLevel - raftBottomY);
+
         const currentDynamicPressure = 0.5 * this.WATER_DENSITY * this.currentFlow ** 2;
-        const underwaterArea = this.HULL_DIMENSIONS.length * Math.min(this.waterLevel, this.HULL_DIMENSIONS.height);
+        const underwaterArea = this.HULL_DIMENSIONS.length * Math.min(submergedHeight, this.HULL_DIMENSIONS.height);
         
         const currentForce = currentDynamicPressure * underwaterArea * 0.6; // Current drag coefficient
         
@@ -231,9 +241,32 @@ class FloodRaftPhysics {
             this.beaconActive = false;
         }
     }
+
+    updateStorm(deltaTime) {
+        if (!this.isStormActive) return;
+
+        const elapsedTime = (performance.now() - this.stormStartTime) / 1000; // in seconds
+
+        // Gradually increase water level
+        if (this.waterLevel < this.maxWaterLevel) {
+            this.waterLevel += this.waterRiseRate * (deltaTime / 1000);
+        }
+
+        // Gradually increase wind and current
+        this.windSpeed = Math.min(60, elapsedTime * 5);
+        this.currentFlow = Math.min(5, elapsedTime * 0.4);
+
+        if (this.waterLevel >= this.maxWaterLevel && this.windSpeed >= 60) {
+            // Storm has reached its peak
+            // this.isStormActive = false; // Or let it continue
+        }
+    }
     
     update(deltaTime) {
         this.deltaTime = deltaTime;
+
+        // Update storm simulation
+        this.updateStorm(deltaTime);
         
         // Calculate all forces
         const buoyancy = this.calculateBuoyancy();
@@ -266,6 +299,14 @@ class FloodRaftPhysics {
         this.position.x += this.velocity.x * deltaTime / 1000;
         this.position.y += this.velocity.y * deltaTime / 1000;
         this.position.z += this.velocity.z * deltaTime / 1000;
+
+        // Ground constraint
+        const groundLevel = 0;
+        const raftBottomY = this.position.y - this.HULL_DIMENSIONS.height / 2;
+        if (raftBottomY < groundLevel && this.buoyancyForce < this.getTotalMass() * this.GRAVITY) {
+            this.position.y = groundLevel + this.HULL_DIMENSIONS.height / 2;
+            this.velocity.y = 0;
+        }
         
         // Update rotation (simplified)
         this.rotation.x += this.angularVelocity.x * deltaTime / 1000;
@@ -291,9 +332,16 @@ class FloodRaftPhysics {
         
         // Ensure raft stays on water surface when floating
         if (this.waterLevel > 0 && this.buoyancyForce > this.getTotalMass() * this.GRAVITY) {
-            const floatHeight = this.waterLevel - this.HULL_DIMENSIONS.height * 0.7;
-            if (this.position.y < floatHeight) {
-                this.position.y = floatHeight;
+            const submergedDepth = (this.getTotalMass() / this.WATER_DENSITY) / (this.HULL_DIMENSIONS.length * this.HULL_DIMENSIONS.width);
+            const floatHeight = this.waterLevel - submergedDepth;
+            
+            // Smoothed floating adjustment
+            const targetY = floatHeight + this.HULL_DIMENSIONS.height / 2;
+            const yDiff = targetY - this.position.y;
+            this.velocity.y += yDiff * 0.1;
+
+            if (this.position.y < this.waterLevel - this.HULL_DIMENSIONS.height) {
+                this.position.y = this.waterLevel - this.HULL_DIMENSIONS.height;
                 this.velocity.y = Math.max(0, this.velocity.y);
             }
         }
@@ -315,9 +363,10 @@ class FloodRaftPhysics {
     }
     
     activateStormTest() {
-        this.waterLevel = 40;
-        this.windSpeed = 60;
-        this.currentFlow = 5;
+        this.isStormActive = true;
+        this.stormStartTime = performance.now();
+        this.maxWaterLevel = 40;
+        this.waterRiseRate = 0.5; // m/s
     }
     
     activateCapsizeTest() {
@@ -326,18 +375,20 @@ class FloodRaftPhysics {
     }
     
     reset() {
-        this.position = { x: 0, y: 0, z: 0 };
+        this.position = { x: 0, y: 0.3, z: 0 };
         this.velocity = { x: 0, y: 0, z: 0 };
         this.rotation = { x: 0, y: 0, z: 0 };
         this.angularVelocity = { x: 0, y: 0, z: 0 };
-        this.waterLevel = 0;
+        this.waterLevel = -10;
         this.windSpeed = 0;
         this.currentFlow = 0;
         this.collisionObjects = [];
         this.impactForce = 0;
         this.beaconActive = false;
+        this.isStormActive = false;
         this.batteryLevel = 100;
         this.stability = 'STABLE';
     }
 }
 
+export { FloodRaftPhysics };
