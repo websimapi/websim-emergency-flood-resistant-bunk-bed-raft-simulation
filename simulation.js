@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FloodRaftPhysics } from './physics.js';
 import { createNoise2D } from 'simplex-noise';
 
@@ -77,7 +77,6 @@ class FloodRaftSimulation {
         this.renderer = new THREE.WebGLRenderer({ 
             canvas: canvas,
             antialias: true,
-            alpha: true
         });
         this.renderer.setSize(canvas.clientWidth, canvas.clientHeight);
         this.renderer.setPixelRatio(window.devicePixelRatio);
@@ -288,7 +287,6 @@ class FloodRaftSimulation {
             transparent: true,
             opacity: 0.75,
             shininess: 100,
-            side: THREE.DoubleSide
         });
         this.waterMaterial = waterMaterial;
         
@@ -303,24 +301,25 @@ class FloodRaftSimulation {
         const terrainSize = 200;
         const segments = 150;
         const terrainGeometry = new THREE.PlaneGeometry(terrainSize, terrainSize, segments, segments);
+        terrainGeometry.rotateX(-Math.PI / 2);
 
         const noise = createNoise2D();
         const vertices = terrainGeometry.attributes.position.array;
         
-        for (let i = 0, j = 0; i < vertices.length; i += 3, j++) {
+        for (let i = 0; i < vertices.length; i += 3) {
             const x = vertices[i];
-            const y = vertices[i + 2]; // Use z for plane y
+            const z = vertices[i + 2];
 
             // Valley shape
-            let dist = Math.sqrt(x * x + y * y);
+            let dist = Math.sqrt(x * x + z * z);
             let valley = dist * 0.4;
             // Flatten the center for campground
             valley = Math.max(0, valley - 10);
 
             // Add noise
             let h = valley;
-            h += noise(x / 50, y / 50) * 5;
-            h += noise(x / 15, y / 15) * 1.5;
+            h += noise(x / 50, z / 50) * 5;
+            h += noise(x / 15, z / 15) * 1.5;
 
             vertices[i + 1] = h;
         }
@@ -340,7 +339,6 @@ class FloodRaftSimulation {
         });
 
         const terrainMesh = new THREE.Mesh(terrainGeometry, terrainMaterial);
-        terrainMesh.rotation.x = -Math.PI / 2;
         terrainMesh.position.y = -10; // Position terrain below water
         terrainMesh.receiveShadow = true;
         this.scene.add(terrainMesh);

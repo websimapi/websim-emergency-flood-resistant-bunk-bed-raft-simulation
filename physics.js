@@ -24,7 +24,7 @@ class FloodRaftPhysics {
         this.angularVelocity = { x: 0, y: 0, z: 0 };
         
         // Environmental conditions
-        this.waterLevel = -10; // Start with water below ground
+        this.waterLevel = -5; // Start with water below ground
         this.windSpeed = 0;
         this.currentFlow = 0;
         this.occupantWeight = 100; // kg
@@ -379,7 +379,7 @@ class FloodRaftPhysics {
         this.velocity = { x: 0, y: 0, z: 0 };
         this.rotation = { x: 0, y: 0, z: 0 };
         this.angularVelocity = { x: 0, y: 0, z: 0 };
-        this.waterLevel = -10;
+        this.waterLevel = -5;
         this.windSpeed = 0;
         this.currentFlow = 0;
         this.collisionObjects = [];
